@@ -398,7 +398,7 @@ export default function TwilioSoftphone() {
         <CardContent>
           <div className="mb-6 flex gap-4 items-end">
             <div className="flex-1">
-              <label className="text-sm font-medium mb-1 block">Your Active Twilio Number</label>
+              <label className="text-sm font-medium mb-1 block">Call / text from this number</label>
               <Select value={selectedNumber} onValueChange={setSelectedNumber}>
                 <SelectTrigger className="w-full max-w-sm">
                   <SelectValue placeholder="Select a number" />
@@ -407,13 +407,13 @@ export default function TwilioSoftphone() {
                   {numbers.length === 0 && <SelectItem value="none" disabled>No numbers found</SelectItem>}
                   {numbers.map((n) => (
                     <SelectItem key={n.sid} value={n.phoneNumber}>
-                      {n.friendlyName} ({n.phoneNumber})
+                      {n.friendlyName} ({n.phoneNumber}){n.verified ? " – my own number, calls only" : ""}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
-            {numbers.find(n => n.phoneNumber === selectedNumber) && (
+            {numbers.find(n => n.phoneNumber === selectedNumber && !n.verified) && (
               <Button variant="outline" onClick={() => configureNumber(numbers.find(n => n.phoneNumber === selectedNumber)!.sid)}>
                 Sync Number Webhook
               </Button>
@@ -482,7 +482,7 @@ export default function TwilioSoftphone() {
                       onChange={(e) => setSmsMessage(e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && sendSms()}
                     />
-                    <Button onClick={sendSms} disabled={smsLoading || !selectedNumber || selectedNumber === 'none'} className="w-full">
+                    <Button onClick={sendSms} disabled={smsLoading || !selectedNumber || selectedNumber === 'none' || !!numbers.find(n => n.phoneNumber === selectedNumber)?.verified} className="w-full">
                       {smsLoading ? "Sending..." : <><Send className="mr-2 h-4 w-4" /> Send</>}
                     </Button>
                   </div>

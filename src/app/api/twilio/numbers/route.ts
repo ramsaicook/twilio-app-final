@@ -15,9 +15,29 @@ export async function GET(request: Request) {
       friendlyName: n.friendlyName,
       phoneNumber: n.phoneNumber,
       sid: n.sid,
-      voiceApplicationSid: n.voiceApplicationSid
+      voiceApplicationSid: n.voiceApplicationSid,
+      verified: false
     }));
-    return NextResponse.json({ numbers });
+
+    // Your own numbers (e.g. your mobile) verified in Twilio under "Verified Caller IDs".
+    // These can be shown as your caller ID on outgoing calls (not for SMS or incoming calls).
+    let verifiedNumbers: any[] = [];
+    try {
+      const outgoing = await client.outgoingCallerIds.list({ limit: 20 });
+      verifiedNumbers = outgoing
+        .filter(o => !numbers.some(n => n.phoneNumber === o.phoneNumber))
+        .map(o => ({
+          friendlyName: o.friendlyName,
+          phoneNumber: o.phoneNumber,
+          sid: o.sid,
+          voiceApplicationSid: null,
+          verified: true
+        }));
+    } catch (e) {
+      console.error('Could not load verified caller IDs', e);
+    }
+
+    return NextResponse.json({ numbers: [...numbers, ...verifiedNumbers] });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
