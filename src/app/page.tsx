@@ -222,6 +222,43 @@ export default function TwilioSoftphone() {
     }
   };
 
+  // Keypad: before a call it types the number; during a call it sends the tones
+  // (e.g. "press 1 for sales") to the other side's automated menu.
+  const [keypadDigits, setKeypadDigits] = useState("");
+  const pressKey = (key: string) => {
+    if (connection && callStatus !== "Ready" && callStatus !== "Incoming Call..." && !callStatus.includes("Error")) {
+      connection.sendDigits(key);
+      setKeypadDigits((prev) => prev + key);
+    } else {
+      setDestNumber((prev) => prev + key);
+    }
+  };
+  useEffect(() => {
+    if (!connection) setKeypadDigits("");
+  }, [connection]);
+  // During a call, the computer keyboard's number keys, * and # also send tones
+  useEffect(() => {
+    const inCall = connection && callStatus !== "Ready" && callStatus !== "Incoming Call..." && !callStatus.includes("Error");
+    if (!inCall) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+      if (/^[0-9*#]$/.test(e.key)) pressKey(e.key);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
+  const KEYS = [["1","2","3"],["4","5","6"],["7","8","9"],["*","0","#"]];
+  const Keypad = ({ onKey }: { onKey: (k: string) => void }) => (
+    <div className="grid grid-cols-3 gap-3 w-full max-w-[15rem] mx-auto">
+      {KEYS.flat().map((k) => (
+        <Button key={k} type="button" variant="outline" onClick={() => onKey(k)} className="h-14 text-xl font-semibold rounded-full">
+          {k}
+        </Button>
+      ))}
+    </div>
+  );
+
   const hangUp = () => {
     if (connection) {
       connection.disconnect();
@@ -442,6 +479,11 @@ export default function TwilioSoftphone() {
                     onChange={(e) => setDestNumber(e.target.value)}
                     className="text-center text-lg h-12"
                   />
+                  <Keypad onKey={pressKey} />
+                  <div className="flex gap-2">
+                    <Button type="button" variant="ghost" className="flex-1" onClick={() => setDestNumber((p) => p.slice(0, -1))}>⌫ Delete</Button>
+                    <Button type="button" variant="ghost" className="flex-1" onClick={() => setDestNumber((p) => p ? p : "+")}>+ (international)</Button>
+                  </div>
                   <Button onClick={makeCall} size="lg" className="w-full bg-green-600 hover:bg-green-700" disabled={!device || !selectedNumber || selectedNumber === 'none'}>
                     <Phone className="mr-2 h-5 w-5" /> Call
                   </Button>
@@ -459,6 +501,8 @@ export default function TwilioSoftphone() {
                 <div className="flex gap-4 flex-col items-center">
                   <div className="text-2xl font-mono mb-4 text-green-600 animate-pulse">In Call...</div>
                   {recordCalls && <div className="text-xs font-semibold text-red-500 mb-2 flex items-center"><span className="w-2 h-2 rounded-full bg-red-500 mr-2 animate-pulse"></span>Recording Active</div>}
+                  <div className="text-lg font-mono h-7 tracking-widest text-slate-600">{keypadDigits}</div>
+                  <Keypad onKey={pressKey} />
                   <Button onClick={hangUp} size="lg" variant="destructive" className="rounded-full w-20 h-20 shadow-lg">
                     <PhoneOff className="h-8 w-8" />
                   </Button>
